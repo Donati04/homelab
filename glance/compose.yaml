@@ -1,13 +1,107 @@
 services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: docker-socket-proxy-glance
+    environment:
+      # Docker API - Allowed
+      - CONTAINERS=1
+
+      # Docker API - Denied
+      - AUTH=0
+      - BUILD=0
+      - COMMIT=0
+      - CONFIGS=0
+      - DISTRIBUTION=0
+      - EVENTS=0
+      - EXEC=0
+      - IMAGES=0
+      - INFO=0
+      - NETWORKS=0
+      - NODES=0
+      - PING=0
+      - PLUGINS=0
+      - SECRETS=0
+      - SERVICES=0
+      - SESSION=0
+      - SWARM=0
+      - SYSTEM=0
+      - TASKS=0
+      - VERSION=0
+      - VOLUMES=0
+
+      # HTTP write operations
+      - POST=0
+
+      # Container read operations
+      - ALLOW_ARCHIVE=0
+      - ALLOW_CHANGES=0
+      - ALLOW_EXPORT=0
+      - ALLOW_LOGS=0
+      - ALLOW_TOP=0
+
+      # Container lifecycle operations
+      - ALLOW_PAUSE=0
+      - ALLOW_RESTARTS=0
+      - ALLOW_STOP=0
+      - ALLOW_START=0
+      - ALLOW_UNPAUSE=0
+
+      # Podman API - Disabled
+      - LIBPOD_CONTAINERS=0
+      - LIBPOD_EVENTS=0
+      - LIBPOD_EXEC=0
+      - LIBPOD_GENERATE=0
+      - LIBPOD_IMAGES=0
+      - LIBPOD_INFO=0
+      - LIBPOD_MANIFESTS=0
+      - LIBPOD_NETWORKS=0
+      - LIBPOD_PING=0
+      - LIBPOD_PLAY=0
+      - LIBPOD_PODS=0
+      - LIBPOD_SECRETS=0
+      - LIBPOD_SYSTEM=0
+      - LIBPOD_VERSION=0
+      - LIBPOD_VOLUMES=0
+
+      # Proxy settings
+      - DISABLE_IPV6=0
+      - LOG_LEVEL=info
+      - TIMEOUT_CLIENT=10
+      - TIMEOUT_SERVER=10
+      - TZ=${TZ}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - socket-net
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /run
+
   glance:
     container_name: glance
     image: glanceapp/glance
     restart: unless-stopped
     volumes:
-      - ./config:/app/config
-      - ./assets:/app/assets
-      - /etc/localtime:/etc/localtime:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./config:/app/config:ro
+      - ./assets:/app/assets:ro
+    cap_drop:
+      - ALL
+    user: "${PUID}:${GUID}"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
     ports:
       - "${LAN_BIND_IP}:${GLANCE_PORT}:8080"
     env_file: .env
+    networks:
+      - default
+      - socket-net
+
+networks:
+  socket-net:
+    internal: true
