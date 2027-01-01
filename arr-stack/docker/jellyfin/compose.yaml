@@ -7,17 +7,27 @@ services:
       - PGID=${PGID}
       - TZ=${TZ}
       - JELLYFIN_PublishedServerUrl=${JELLYFIN_URL} #optional
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_READ_SEARCH
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
     volumes:
-      - ./config:/config
+      - ./config:/config:rw
       - ${MOVIES_DIR}:/data/movies:ro
       - ${SHOWS_DIR}:/data/shows:ro
       - ${YT_DIR}:/data/youtube:ro
     devices:
-      - /dev/dri/renderD128:/dev/dri/renderD128 #Use for Intel QuickSync
+      - /dev/dri/renderD128:/dev/dri/renderD128:rw #Use for Intel QuickSync
     ports:
-      - "${LAN_BIND_IP}:${JELLYFIN_PORT}:8096"
-      - "${LAN_BIND_IP}:7359:7359/udp" #Service Discovery
-      - "${LAN_BIND_IP}:1900:1900/udp" #Client Discovery
+      - "${JELLYFIN_PORT}:8096"
+      - "7359:7359/udp" #Service Discovery
+      - "1900:1900/udp" #Client Discovery
     restart: unless-stopped
 
   seerr:
@@ -35,10 +45,15 @@ services:
       interval: 15s
       retries: 3
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
     volumes:
-      - ./seerr:/app/config
+      - ./seerr:/app/config:rw
     ports:
-      - "${LAN_BIND_IP}:${SEERR_PORT}:5055"
+      - "${SEERR_PORT}:5055"
 
   jellystat-db:
     image: postgres:18.1
@@ -48,8 +63,21 @@ services:
     environment:
       POSTGRES_USER: ${JELLYSTAT_POSTGRES_USER}
       POSTGRES_PASSWORD: ${JELLYSTAT_POSTGRES_PASSWORD}
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+      - DAC_READ_SEARCH
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
     volumes:
-      - ./jellystat/postgres-data:/var/lib/postgresql
+      - ./jellystat/postgres-data:/var/lib/postgresql:rw
+    tmpfs:
+      - /var/run/postgresql:rw,noexec,nosuid,nodev,size=16m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -d postgres -U \"$${POSTGRES_USER}\""]
       interval: 10s
@@ -68,10 +96,15 @@ services:
       JWT_SECRET: "${JELLYSTAT_JWT_SECRET}"
       TZ: ${TZ}
     user: "${PUID}:${PGID}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
     volumes:
       - ./jellystat/backup-data:/app/backend/backup-data
     ports:
-      - "${LAN_BIND_IP}:${JELLYSTAT_PORT}:3000"
+      - "${JELLYSTAT_PORT}:3000"
     depends_on:
       jellystat-db:
         condition: service_healthy
